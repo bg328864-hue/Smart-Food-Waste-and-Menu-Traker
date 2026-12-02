@@ -76,7 +76,155 @@ if not inventory.empty:
 
 if not waste.empty:
     waste["date"] = pd.to_datetime(waste["date"], errors="coerce").dt.date
+# ---------------- AI Assistant Chat ----------------
 
+if "show_assistant" not in st.session_state:
+    st.session_state.show_assistant = False
+
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+# Assistant open/close button
+if st.sidebar.button("💬 Open EcoPlate Assistant"):
+    st.session_state.show_assistant = not st.session_state.show_assistant
+
+if st.session_state.show_assistant:
+    st.subheader("🤖 EcoPlate Assistant")
+    st.caption(
+        "Ask questions about your inventory, expiry dates, "
+        "waste records and menu planner."
+    )
+
+    # Display previous messages
+    for message in st.session_state.chat_history:
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
+
+    # User question
+    prompt = st.chat_input("Ask your question here...")
+
+    if prompt:
+        st.session_state.chat_history.append({
+            "role": "user",
+            "content": prompt
+        })
+
+        question = prompt.lower().strip()
+
+        # Inventory questions
+        if any(word in question for word in [
+            "inventory", "stock", "food items", "कितना सामान"
+        ]):
+            answer = (
+                f"You currently have {len(inventory)} food items "
+                "in your inventory."
+            )
+
+        # Expiry questions
+        elif any(word in question for word in [
+            "expiry", "expire", "expiring", "एक्सपायरी"
+        ]):
+            if inventory.empty:
+                answer = "Your inventory is empty."
+            else:
+                today = date.today()
+                expiring = inventory[
+                    inventory["expiry_date"].apply(
+                        lambda d: pd.notna(d)
+                        and 0 <= (d - today).days <= 3
+                    )
+                ]
+
+                if expiring.empty:
+                    answer = "No food items are expiring in the next 3 days."
+                else:
+                    items = ", ".join(
+                        expiring["food"].astype(str).tolist()
+                    )
+                    answer = "Items expiring soon: " + items
+
+        # Waste record count
+        elif any(word in question for word in [
+            "waste count", "number of waste",
+            "how many waste", "waste records"
+        ]):
+            answer = f"Total waste records: {len(waste)}"
+
+        # Total waste quantity
+        elif any(word in question for word in [
+            "total waste", "waste quantity",
+            "कितना waste", "कितना बर्बाद"
+        ]):
+            if waste.empty:
+                answer = "No waste data available."
+            else:
+                totals = (
+                    waste.assign(
+                        quantity=pd.to_numeric(
+                            waste["quantity"], errors="coerce"
+                        ).fillna(0)
+                    )
+                    .groupby("unit")["quantity"]
+                    .sum()
+                )
+
+                answer = "Total recorded waste by unit: " + "; ".join(
+                    f"{unit}: {quantity:g}"
+                    for unit, quantity in totals.items()
+                )
+
+        # General waste questions
+        elif "waste" in question:
+            answer = f"You have {len(waste)} waste records."
+
+        # Dashboard questions
+        elif "dashboard" in question:
+            answer = (
+                "The Dashboard shows food items, stock quantity, "
+                "upcoming expiry dates and waste trends. "
+                "Select Dashboard from the sidebar."
+            )
+
+        # Menu planner questions
+        elif any(word in question for word in [
+            "menu", "recipe", "meal", "खाना"
+        ]):
+            answer = (
+                "The Smart Menu Planner suggests meal ideas "
+                "using ingredients in your inventory. "
+                "Select Smart Menu Planner from the sidebar."
+            )
+
+        # Navigation questions
+        elif any(word in question for word in [
+            "open inventory", "open waste log",
+            "go to inventory", "go to dashboard"
+        ]):
+            answer = (
+                "Please select the required page from the "
+                "navigation menu in the sidebar."
+            )
+
+        # Unknown question
+        else:
+            answer = (
+                "I can help with Inventory, Expiry Dates, "
+                "Waste Records, Dashboard and Menu Planner. "
+                "Please ask a question about one of these topics."
+            )
+
+        st.session_state.chat_history.append({
+            "role": "assistant",
+            "content": answer
+        })
+
+        st.rerun()
+
+    if st.button("Clear Chat"):
+        st.session_state.chat_history = []
+        st.rerun()
+
+# ---------------- End AI Assistant Chat ----------------
 # ------------------------- Sidebar -------------------------
 
 st.sidebar.title("🌱 Smart Food Waste & Menu Tracker")
