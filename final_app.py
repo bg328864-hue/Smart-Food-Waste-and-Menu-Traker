@@ -176,7 +176,7 @@ if page == "Dashboard":
         )
 
     st.subheader("Food waste trend")
-       if waste.empty:
+    if waste.empty:
         st.info("No waste entries yet. Record wasted food in the Waste Log page.")
     else:
         chart_data = waste.copy()
