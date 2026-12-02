@@ -25,7 +25,7 @@ INVENTORY_COLUMNS = [
     "expiry_date", "added_date"
 ]
 WASTE_COLUMNS = [
-    "date", "food", "quantity", "unit", "reason"
+    "date", "food","category", "quantity", "unit", "reason"
 ]
 
 
@@ -395,6 +395,11 @@ elif page == "Waste Log":
             "Quantity wasted", min_value=0.01, value=0.5, step=0.5
         )
         col3, col4 = st.columns(2)
+                wasted_category = st.selectbox(
+            "Food Category",
+            ["Grains", "Vegetables", "Fruits", "Dairy",
+             "Meat", "Bakery", "Other"]
+        )
         wasted_unit = col3.selectbox(
             "Unit", ["kg", "g", "litre", "ml", "pieces", "packets"],
             key="waste_unit"
@@ -414,6 +419,7 @@ elif page == "Waste Log":
                 new_waste = {
                     "date": waste_date,
                     "food": wasted_food.strip(),
+                    "category": wasted_category,
                     "quantity": wasted_quantity,
                     "unit": wasted_unit,
                     "reason": reason
