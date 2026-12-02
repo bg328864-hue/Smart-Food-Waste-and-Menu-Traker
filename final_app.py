@@ -131,7 +131,30 @@ if page == "Dashboard":
     c2.metric("Quantity in stock", f"{total_quantity:g}")
     c3.metric("Items expiring in 3 days", expiring_soon)
     c4.metric("Total quantity wasted", f"{total_waste:g}")
+    # ---------------- Expiry Reminder Alert ----------------
 
+    if not inventory.empty:
+        reminder_items = inventory[
+            inventory["expiry_date"].apply(
+                lambda d: pd.notna(d)
+                and 0 <= (d - today).days <= 3
+            )
+        ]
+
+        if not reminder_items.empty:
+            st.warning("⏰ Food items expiring within 3 days!")
+
+            st.dataframe(
+                reminder_items[
+                    ["food", "quantity", "unit", "expiry_date"]
+                ],
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.success("✅ No food items expiring within 3 days.")
+
+    # ---------------- End Expiry Reminder Alert ----------------
     st.subheader("Expiry overview")
     if inventory.empty:
         st.info("Your inventory is empty. Add food items in the Food Inventory page.")
