@@ -176,22 +176,26 @@ if page == "Dashboard":
         )
 
     st.subheader("Food waste trend")
-    if waste.empty:
+       if waste.empty:
         st.info("No waste entries yet. Record wasted food in the Waste Log page.")
     else:
         chart_data = waste.copy()
         chart_data["quantity"] = pd.to_numeric(
             chart_data["quantity"], errors="coerce"
         ).fillna(0)
-        daily = chart_data.groupby("date", as_index=False)["quantity"].sum()
-        daily = daily.sort_values("date")
-        st.line_chart(daily.set_index("date")["quantity"])
 
-    st.caption(
-        "Environmental impact figures are estimates for demonstration, "
-        "not measured scientific results."
-    )
+        chart_data["date"] = pd.to_datetime(
+            chart_data["date"], errors="coerce"
+        )
+        chart_data = chart_data.dropna(subset=["date"])
 
+        daily = (
+            chart_data.groupby("date")["quantity"]
+            .sum()
+            .sort_index()
+        )
+
+        st.bar_chart(daily)
 # ------------------------- Food Inventory -------------------------
 
 elif page == "Food Inventory":
