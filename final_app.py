@@ -415,7 +415,6 @@ elif page == "Waste Log":
             ["Expired", "Too much prepared", "Spoiled", "Leftovers",
              "Damaged packaging", "Other"]
         )
-        )
         waste_date = st.date_input("Date", value=date.today())
         save_waste = st.form_submit_button("Save waste record")
 
