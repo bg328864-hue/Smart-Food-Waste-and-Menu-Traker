@@ -407,11 +407,6 @@ wasted_unit = col3.selectbox(
     "Unit", ["kg", "g", "litre", "ml", "pieces", "packets"],
     key="waste_unit"
 )
-
-reason = col4.selectbox(
-            "Unit", ["kg", "g", "litre", "ml", "pieces", "packets"],
-            key="waste_unit"
-        )
         reason = col4.selectbox(
             "Reason",
             ["Expired", "Too much prepared", "Spoiled", "Leftovers",
