@@ -394,7 +394,7 @@ elif page == "Waste Log":
         wasted_quantity = col2.number_input(
             "Quantity wasted", min_value=0.01, value=0.5, step=0.5
         )
-                       col3, col4 = st.columns(2)
+         col3, col4 = st.columns(2)
         wasted_category = st.selectbox(
             "Food Category",
             ["Grains", "Vegetables", "Fruits", "Dairy",
