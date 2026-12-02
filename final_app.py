@@ -391,26 +391,28 @@ elif page == "Waste Log":
     with st.form("waste_form", clear_on_submit=True):
         col1, col2 = st.columns(2)
         wasted_food = col1.text_input("Food wasted", placeholder="Example: Bread")
-       wasted_quantity = col2.number_input(
-    "Quantity wasted", min_value=0.01, value=0.5, step=0.5
-)
+            wasted_quantity = col2.number_input(
+            "Quantity wasted", min_value=0.01, value=0.5, step=0.5
+        )
 
-col3, col4 = st.columns(2)
+        col3, col4 = st.columns(2)
 
-wasted_category = st.selectbox(
-    "Food Category",
-    ["Grains", "Vegetables", "Fruits", "Dairy",
-     "Meat", "Bakery", "Other"]
-)
+        wasted_category = col3.selectbox(
+            "Food Category",
+            ["Grains", "Vegetables", "Fruits", "Dairy",
+             "Meat", "Bakery", "Other"]
+        )
 
-wasted_unit = col3.selectbox(
-    "Unit", ["kg", "g", "litre", "ml", "pieces", "packets"],
-    key="waste_unit"
-)
+        wasted_unit = col3.selectbox(
+            "Unit", ["kg", "g", "litre", "ml", "pieces", "packets"],
+            key="waste_unit"
+        )
+
         reason = col4.selectbox(
             "Reason",
             ["Expired", "Too much prepared", "Spoiled", "Leftovers",
              "Damaged packaging", "Other"]
+        )
         )
         waste_date = st.date_input("Date", value=date.today())
         save_waste = st.form_submit_button("Save waste record")
