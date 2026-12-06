@@ -3,6 +3,11 @@ import pandas as pd
 from datetime import date, timedelta
 from pathlib import Path
 
+import os
+import re
+import json
+import hashlib
+
 # ---------------------------------------------------------
 # Smart Food Waste & Menu Tracker
 # A smart food management system to reduce food wastage
