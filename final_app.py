@@ -87,6 +87,7 @@ page = st.sidebar.radio(
         "Dashboard",
         "Food Inventory",
         "Expiry Tracker",
+        "AI Assistant",
         "Smart Menu Planner",
         "Waste Log",
         "About Project"
