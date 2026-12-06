@@ -324,8 +324,6 @@ elif page == "AI Assistant":
         "Chat naturally or use your voice to manage your food inventory."
     )
 
-   import os
-
 def get_api_key():
     try:
         api_key = st.secrets.get("GEMINI_API_KEY", "")
