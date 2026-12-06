@@ -324,12 +324,18 @@ elif page == "AI Assistant":
         "Chat naturally or use your voice to manage your food inventory."
     )
 
-    def get_api_key():
-        try:
-            return st.secrets.get("GEMINI_API_KEY", "")
-        except Exception:
-            return os.getenv("GEMINI_API_KEY", "")
+   import os
 
+def get_api_key():
+    try:
+        api_key = st.secrets.get("GEMINI_API_KEY", "")
+        if api_key:
+            return api_key
+    except Exception:
+        pass
+
+    return os.getenv("GEMINI_API_KEY", "")
+    
     if "ai_chat_history" not in st.session_state:
         st.session_state.ai_chat_history = []
 
