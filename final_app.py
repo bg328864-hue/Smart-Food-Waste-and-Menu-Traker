@@ -19,20 +19,41 @@ st.set_page_config(
     layout="wide"
 )
 
+# ---------------------------------------------------------
+# DATA STORAGE
+# ---------------------------------------------------------
+
 DATA_DIR = Path(__file__).parent / "ecoplate_data"
 DATA_DIR.mkdir(exist_ok=True)
 
+# CSV files
 INVENTORY_FILE = DATA_DIR / "inventory.csv"
 WASTE_FILE = DATA_DIR / "waste_log.csv"
+REMINDERS_FILE = DATA_DIR / "reminders.csv"
 
+# Inventory columns
 INVENTORY_COLUMNS = [
     "id", "food", "category", "quantity", "unit",
     "expiry_date", "added_date"
 ]
+
+# Waste log columns
 WASTE_COLUMNS = [
-    "date", "food","category", "quantity", "unit", "reason"
+    "date", "food", "category", "quantity", "unit", "reason"
 ]
 
+# Reminder columns
+REMINDER_COLUMNS = [
+    "id",
+    "task",
+    "due_date",
+    "due_time",
+    "status",
+    "created_date",
+    "email_sent",
+    "whatsapp_sent"
+]
+  
 
 def load_data(file_path, columns):
     """Load a CSV file, or return an empty table with the expected columns."""
@@ -66,6 +87,42 @@ def safe_number(value):
     except (TypeError, ValueError):
         return 0.0
 
+# ---------------------------------------------------------
+# REMINDER MANAGEMENT FUNCTIONS
+# ---------------------------------------------------------
+
+def load_reminders():
+    """Load saved reminders."""
+    return load_data(REMINDERS_FILE, REMINDER_COLUMNS)
+
+
+def save_reminders(reminders):
+    """Save reminders to CSV."""
+    save_data(reminders, REMINDERS_FILE)
+
+
+def create_reminder(task, due_date, due_time):
+    """Create a new reminder."""
+    reminders = load_reminders()
+
+    new_reminder = {
+        "id": next_id(reminders),
+        "task": task,
+        "due_date": str(due_date),
+        "due_time": str(due_time),
+        "status": "Pending",
+        "created_date": str(date.today()),
+        "email_sent": "No",
+        "whatsapp_sent": "No"
+    }
+
+    reminders = pd.concat(
+        [reminders, pd.DataFrame([new_reminder])],
+        ignore_index=True
+    )
+
+    save_reminders(reminders)
+
 
 inventory = load_data(INVENTORY_FILE, INVENTORY_COLUMNS)
 waste = load_data(WASTE_FILE, WASTE_COLUMNS)
@@ -92,6 +149,7 @@ page = st.sidebar.radio(
         "Dashboard",
         "Food Inventory",
         "Expiry Tracker",
+        "Reminders",
         "AI Assistant",
         "Smart Menu Planner",
         "Waste Log",
@@ -104,6 +162,7 @@ st.sidebar.info(
     "Project tip: Add a few food items in Food Inventory first. "
     "The dashboard and menu planner will then use your data."
 )
+
 
 # ------------------------- Dashboard -------------------------
 
@@ -202,6 +261,58 @@ if page == "Dashboard":
         )
 
         st.bar_chart(daily)
+
+# ------------------------- Reminders -------------------------
+
+elif page == "Reminders":
+    st.title("⏰ Food Reminders")
+
+    reminders = load_reminders()
+
+    st.subheader("➕ Add a Reminder")
+
+    with st.form("add_reminder_form"):
+        task = st.text_input("Reminder task", placeholder="Example: Check milk expiry")
+        due_date = st.date_input("Reminder date", value=date.today())
+        due_time = st.time_input("Reminder time")
+
+        submitted = st.form_submit_button("Save Reminder")
+
+        if submitted:
+            if task.strip():
+                create_reminder(task.strip(), due_date, due_time)
+                st.success("Reminder saved successfully!")
+                st.rerun()
+            else:
+                st.warning("Please enter a reminder task.")
+
+    st.divider()
+    st.subheader("📋 Your Saved Reminders")
+
+    reminders = load_reminders()
+
+    if reminders.empty:
+        st.info("No reminders yet. Add your first reminder above.")
+    else:
+        for _, reminder in reminders.iterrows():
+            with st.container(border=True):
+                st.write(f"**{reminder['task']}**")
+                st.write(f"Date: {reminder['due_date']}")
+                st.write(f"Time: {reminder['due_time']}")
+                st.write(f"Status: {reminder['status']}")
+
+                if reminder["status"] == "Pending":
+                    if st.button(
+                        "Mark as Complete",
+                        key=f"complete_reminder_{reminder['id']}"
+                    ):
+                        reminders.loc[
+                            reminders["id"] == reminder["id"], "status"
+                        ] = "Completed"
+                        save_reminders(reminders)
+                        st.success("Reminder completed!")
+                        st.rerun()
+
 # ------------------------- Food Inventory -------------------------
 
 elif page == "Food Inventory":
