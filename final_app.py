@@ -60,7 +60,7 @@ REMINDER_COLUMNS = [
 def get_supabase_client():
     try:
         supabase_url = st.secrets["SUPABASE_URL"]
-        supabase_key = st.secrets["SUPABASE_KEY"]
+        supabase_key = st.secrets["SUPABASE_SECRET_KEY"]
         return create_client(supabase_url, supabase_key)
     except Exception as e:
         st.error(f"Supabase connection failed: {e}")
