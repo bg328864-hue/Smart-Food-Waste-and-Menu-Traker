@@ -100,6 +100,29 @@ def safe_number(value):
     except (TypeError, ValueError):
         return 0.0
 
+def create_reminder(task, due_date, due_time):
+    """Create and save a reminder."""
+    global reminders
+
+    new_reminder = {
+        "id": next_id(reminders),
+        "task": task,
+        "due_date": due_date,
+        "due_time": due_time,
+        "status": "Pending",
+        "created_date": pd.Timestamp.now(),
+        "email_sent": False,
+        "whatsapp_sent": False
+    }
+
+    reminders = pd.concat(
+        [reminders, pd.DataFrame([new_reminder])],
+        ignore_index=True
+    )
+
+    save_reminders(reminders)
+
+
 # ---------------------------------------------------------
 # REMINDER MANAGEMENT FUNCTIONS
 # ---------------------------------------------------------
