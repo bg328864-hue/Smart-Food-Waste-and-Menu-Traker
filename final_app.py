@@ -105,37 +105,39 @@ def safe_number(value):
 # ---------------------------------------------------------
 
 def load_reminders():
-    """Load saved reminders."""
-    return load_data(REMINDERS_FILE, REMINDER_COLUMNS)
+    """Load reminders from Supabase."""
+    try:
+        if supabase is None:
+            return load_data(REMINDERS_FILE, REMINDER_COLUMNS)
+
+        response = supabase.table("reminders").select("*").order("id").execute()
+
+        if response.data:
+            return pd.DataFrame(response.data, columns=REMINDER_COLUMNS)
+
+        return pd.DataFrame(columns=REMINDER_COLUMNS)
+
+    except Exception as e:
+        st.error(f"Could not load reminders from Supabase: {e}")
+        return load_data(REMINDERS_FILE, REMINDER_COLUMNS)
 
 
 def save_reminders(reminders):
-    """Save reminders to CSV."""
-    save_data(reminders, REMINDERS_FILE)
+    """Save reminders to Supabase."""
+    try:
+        if supabase is None:
+            save_data(reminders, REMINDERS_FILE)
+            return
 
+        records = reminders.copy()
+        records = records.where(pd.notna(records), None)
+        supabase.table("reminders").upsert(
+            records.to_dict(orient="records")
+        ).execute()
 
-def create_reminder(task, due_date, due_time):
-    """Create a new reminder."""
-    reminders = load_reminders()
-
-    new_reminder = {
-        "id": next_id(reminders),
-        "task": task,
-        "due_date": str(due_date),
-        "due_time": str(due_time),
-        "status": "Pending",
-        "created_date": str(date.today()),
-        "email_sent": "No",
-        "whatsapp_sent": "No"
-    }
-
-    reminders = pd.concat(
-        [reminders, pd.DataFrame([new_reminder])],
-        ignore_index=True
-    )
-
-    save_reminders(reminders)
-
+    except Exception as e:
+        st.error(f"Could not save reminders to Supabase: {e}")
+        save_data(reminders, REMINDERS_FILE)
 
 inventory = load_data(INVENTORY_FILE, INVENTORY_COLUMNS)
 waste = load_data(WASTE_FILE, WASTE_COLUMNS)
