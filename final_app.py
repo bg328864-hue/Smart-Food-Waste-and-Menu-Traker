@@ -55,6 +55,18 @@ REMINDER_COLUMNS = [
     "whatsapp_sent"
 ]
   
+# Supabase connection
+@st.cache_resource
+def get_supabase_client():
+    try:
+        supabase_url = st.secrets["SUPABASE_URL"]
+        supabase_key = st.secrets["SUPABASE_KEY"]
+        return create_client(supabase_url, supabase_key)
+    except Exception as e:
+        st.error(f"Supabase connection failed: {e}")
+        return None
+
+supabase = get_supabase_client()
 
 def load_data(file_path, columns):
     """Load a CSV file, or return an empty table with the expected columns."""
