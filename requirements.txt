@@ -3,3 +3,4 @@ pandas
 google-genai
 APScheduler
 twilio
+supabase
