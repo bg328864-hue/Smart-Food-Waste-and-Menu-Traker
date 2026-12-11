@@ -8,6 +8,7 @@ import os
 import re
 import json
 import hashlib
+from googleapiclient.discovery import build
 
 # ---------------------------------------------------------
 # Smart Food Waste & Menu Tracker
