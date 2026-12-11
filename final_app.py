@@ -10,6 +10,12 @@ import json
 import hashlib
 from googleapiclient.discovery import build
 
+import base64
+from email.mime.text import MIMEText
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request
+from google_auth_oauthlib.flow import Flow
+
 # ---------------------------------------------------------
 # Smart Food Waste & Menu Tracker
 # A smart food management system to reduce food wastage
