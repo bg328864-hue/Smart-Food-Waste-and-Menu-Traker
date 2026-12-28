@@ -852,79 +852,104 @@ Return ONLY valid JSON in this format:
         "AI can understand voice and text commands. "
         "Food is saved only after your confirmation."
     )
-    
-# ------------------------- Smart Menu Planner -------------------------
+            aliases = {
+            "tomatoes": "tomato",
+            "potatoes": "potato",
+            "carrots": "carrot",
+            "onions": "onion",
+            "bananas": "banana",
+            "apples": "apple",
+            "oranges": "orange",
+            "yoghurt": "yogurt",
+            "lentil": "lentils",
+            "capsicums": "capsicum",
+            "bean": "beans",
+        }
 
-elif page == "Smart Menu Planner":
-    st.title("🍲 Smart Menu Planner")
-    st.write(
-        "Get simple meal ideas based on ingredients in your inventory. "
-        "Suggestions use a built-in rule-based demo, not an external AI service."
-    )
+        def normalize_food(name):
+            words = re.findall(r"[a-z]+", str(name).lower())
+            return {aliases.get(word, word) for word in words}
 
-    if inventory.empty:
-        st.info("Add ingredients in Food Inventory to receive menu suggestions.")
-    else:
-        available_foods = inventory["food"].dropna().astype(str).tolist()
-        normalized = {item.lower().strip() for item in available_foods}
+        available = set()
+        today = date.today()
 
-        recipe_ideas = [
-            {
-                "name": "Vegetable fried rice",
-                "ingredients": {"rice", "carrot", "peas", "onion", "beans"},
-                "instructions": "Cook rice, lightly cook available vegetables, then mix together."
-            },
-            {
-                "name": "Tomato vegetable pasta",
-                "ingredients": {"tomato", "pasta", "onion", "capsicum"},
-                "instructions": "Cook pasta and prepare a simple tomato and vegetable sauce."
-            },
-            {
-                "name": "Fruit bowl",
-                "ingredients": {"apple", "banana", "orange", "grapes", "papaya"},
-                "instructions": "Wash, cut, and combine available fruits."
-            },
-            {
-                "name": "Potato vegetable curry",
-                "ingredients": {"potato", "tomato", "onion", "peas"},
-                "instructions": "Cook the vegetables with suitable spices until tender."
-            },
-            {
-                "name": "Simple lentil rice",
-                "ingredients": {"rice", "dal", "lentils", "onion", "tomato"},
-                "instructions": "Cook rice and lentils separately or together with suitable seasoning."
-            },
-            {
-                "name": "Banana smoothie",
-                "ingredients": {"banana", "milk", "yogurt"},
-                "instructions": "Blend banana with milk or yogurt. Keep chilled and serve fresh."
-            }
-        ]
+        for _, row in inventory.iterrows():
+            expiry = pd.to_datetime(
+                row["expiry_date"], errors="coerce"
+            )
+            quantity = pd.to_numeric(
+                row["quantity"], errors="coerce"
+            )
+
+            if pd.isna(expiry) or expiry.date() < today:
+                continue
+
+            if pd.isna(quantity) or quantity <= 0:
+                continue
+
+            available.update(normalize_food(row["food"]))
 
         matches = []
+
         for recipe in recipe_ideas:
-            matched = [
-                food for food in available_foods
-                if any(key in food.lower() for key in recipe["ingredients"])
-            ]
-            if matched:
-                matches.append((recipe, matched))
+            ingredients = recipe["ingredients"]
+            found = ingredients & available
+            missing = ingredients - available
+
+            if found:
+                matches.append({
+                    "recipe": recipe,
+                    "found": found,
+                    "missing": missing,
+                    "score": len(found) / len(ingredients)
+                })
+
+        matches.sort(
+            key=lambda item: item["score"],
+            reverse=True
+        )
 
         if matches:
-            st.success(f"Found {len(matches)} meal idea(s) using your inventory.")
-            for recipe, matched in matches:
+            st.success(
+                f"Found {len(matches)} meal suggestion(s)."
+            )
+
+            for match in matches:
+                recipe = match["recipe"]
+
                 with st.expander(f"🍽️ {recipe['name']}"):
-                    st.write("**Ingredients found in your inventory:** " + ", ".join(matched))
-                    st.write("**Simple idea:** " + recipe["instructions"])
+                    st.write(
+                        "**Available ingredients:**",
+                        ", ".join(sorted(match["found"]))
+                    )
+
+                    if match["missing"]:
+                        st.write(
+                            "**Other recipe ingredients:**",
+                            ", ".join(sorted(match["missing"]))
+                        )
+                    else:
+                        st.success(
+                            "All listed ingredients are available."
+                        )
+
+                    st.write(
+                        "**Instructions:**",
+                        recipe["instructions"]
+                    )
+
+                    st.progress(float(match["score"]))
+
         else:
             st.warning(
-                "No recipe matches yet. Try adding common ingredients such as "
-                "rice, tomato, potato, onion, banana, milk, or apple."
+                "No matching recipes found. Add rice, tomato, "
+                "potato, onion, banana, milk or apple "
+                "to your inventory."
             )
 
         st.caption(
-            "These are suggestions, not personalized dietary advice. "
-            "Check ingredients, allergies, and food safety before preparing meals."
+            "Check food condition, allergies and quantities "
+            "before preparing a meal."
         )
 
 # ------------------------- Waste Log -------------------------
