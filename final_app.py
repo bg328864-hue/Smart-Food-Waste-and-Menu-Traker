@@ -857,7 +857,164 @@ Return ONLY valid JSON in this format:
 
 elif page == "Smart Menu Planner":
     st.title("🍲 Smart Menu Planner")
-    # Rest of the complete planner code goes here
+    st.write("Automatic meal suggestions from your food inventory.")
+
+    if inventory.empty:
+        st.info("Add food items in Food Inventory first.")
+
+    else:
+        today = date.today()
+        usable_foods = []
+
+        for _, row in inventory.iterrows():
+            if pd.isna(row["food"]):
+                continue
+
+            quantity = pd.to_numeric(row["quantity"], errors="coerce")
+            expiry = pd.to_datetime(row["expiry_date"], errors="coerce")
+
+            if pd.isna(quantity) or quantity <= 0:
+                continue
+
+            if pd.notna(expiry) and expiry.date() < today:
+                continue
+
+            usable_foods.append({
+                "food": str(row["food"]).strip(),
+                "quantity": quantity,
+                "unit": str(row["unit"]),
+                "category": str(row["category"])
+            })
+
+        if not usable_foods:
+            st.warning("No usable inventory items found.")
+
+        else:
+            st.subheader("🧺 Available Ingredients")
+
+            st.dataframe(
+                pd.DataFrame(usable_foods),
+                hide_index=True
+            )
+
+            st.subheader("🍽️ Suggested Meals")
+
+            recipes = [
+                ("Vegetable Rice", {"rice", "carrot", "peas", "onion"},
+                 "Cook the rice and vegetables, then mix together."),
+
+                ("Potato Curry", {"potato", "tomato", "onion"},
+                 "Cook potatoes with tomatoes, onions and seasoning."),
+
+                ("Tomato Pasta", {"pasta", "tomato"},
+                 "Cook pasta and mix with cooked tomato sauce."),
+
+                ("Fruit Salad", {"apple", "banana", "orange"},
+                 "Wash and prepare the available fruits."),
+
+                ("Banana Smoothie", {"banana", "milk"},
+                 "Blend banana and milk until smooth."),
+
+                ("Dal Rice", {"rice", "dal"},
+                 "Cook dal and rice separately, then serve together."),
+
+                ("Sandwich", {"bread", "cheese", "tomato"},
+                 "Prepare the bread with the listed fillings."),
+
+                ("Oatmeal", {"oats", "milk"},
+                 "Cook oats according to the package instructions.")
+            ]
+
+            aliases = {
+                "tomatoes": "tomato",
+                "potatoes": "potato",
+                "carrots": "carrot",
+                "onions": "onion",
+                "bananas": "banana",
+                "apples": "apple",
+                "oranges": "orange",
+                "yoghurt": "yogurt",
+                "lentils": "dal",
+                "daal": "dal"
+            }
+
+            available = set()
+
+            for item in usable_foods:
+                words = re.findall(r"[a-z]+", item["food"].lower())
+                available.update(aliases.get(word, word) for word in words)
+
+            suggestions = []
+
+            for name, ingredients, instructions in recipes:
+                found = ingredients & available
+                missing = ingredients - available
+
+                if found:
+                    suggestions.append(
+                        (name, found, missing, instructions)
+                    )
+
+            suggestions.sort(
+                key=lambda item: len(item[1]) / (len(item[1]) + len(item[2])),
+                reverse=True
+            )
+
+            for name, found, missing, instructions in suggestions:
+                with st.expander("🍲 " + name):
+                    st.write("Available:", ", ".join(sorted(found)))
+
+                    if missing:
+                        st.warning("Also needed: " + ", ".join(sorted(missing)))
+                    else:
+                        st.success("All listed ingredients available.")
+
+                    st.write(instructions)
+
+            # Always show an idea for every inventory item
+            st.subheader("💡 Ideas for Every Food Item")
+
+            for item in usable_foods:
+                food = item["food"]
+                category = item["category"].lower()
+
+                with st.expander(f"🍴 Ideas using {food}"):
+
+                    if category == "fruits":
+                        st.write(f"Consider a fruit bowl featuring {food}.")
+
+                    elif category == "vegetables":
+                        st.write(
+                            f"Consider a vegetable side dish featuring {food}. "
+                            "Prepare it using a cooking method suitable for the vegetable."
+                        )
+
+                    elif category == "grains":
+                        st.write(
+                            f"Consider a meal using {food} as the grain component. "
+                            "Follow its package preparation instructions."
+                        )
+
+                    elif category == "dairy":
+                        st.write(
+                            f"Consider using {food} in a suitable breakfast "
+                            "or side dish."
+                        )
+
+                    else:
+                        st.write(
+                            f"Consider a dish featuring {food}. "
+                            "Choose a recipe and preparation method suitable for this food."
+                        )
+
+                    st.write(
+                        f"Available quantity: {item['quantity']:g} {item['unit']}"
+                    )
+
+            st.caption(
+                "Check food condition, allergies and quantities before cooking."
+            )
+            
 # ------------------------- Waste Log -------------------------
 
 elif page == "Waste Log":
