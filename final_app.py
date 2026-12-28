@@ -184,6 +184,77 @@ if not inventory.empty:
 if not waste.empty:
     waste["date"] = pd.to_datetime(waste["date"], errors="coerce").dt.date
 
+# ------------------------- Menu planning logic -------------------------
+
+FOOD_ALIASES = {
+    "tomatoes": "tomato", "potatoes": "potato", "carrots": "carrot",
+    "onions": "onion", "bananas": "banana", "apples": "apple",
+    "oranges": "orange", "yoghurt": "yogurt", "curd": "yogurt",
+    "lentils": "dal", "lentil": "dal", "daal": "dal", "dhal": "dal",
+    "carrot": "carrot", "peas": "peas",
+}
+
+MENU_RECIPES = [
+    ("Vegetable Rice", {"rice", "carrot", "peas", "onion"},
+     "Cook the rice. Cook the vegetables separately, then mix together."),
+    ("Potato Curry", {"potato", "tomato", "onion"},
+     "Cook potatoes with tomatoes, onions and suitable seasoning."),
+    ("Tomato Pasta", {"pasta", "tomato"},
+     "Cook pasta according to the package and mix with cooked tomato sauce."),
+    ("Fruit Salad", {"apple", "banana", "orange"},
+     "Wash and prepare the available fruits, then combine them."),
+    ("Banana Smoothie", {"banana", "milk"},
+     "Blend banana with milk and serve fresh."),
+    ("Dal Rice", {"rice", "dal"},
+     "Cook dal and rice according to their package instructions, then serve together."),
+    ("Cheese Sandwich", {"bread", "cheese", "tomato"},
+     "Prepare the tomato and cheese filling and place it between bread slices."),
+    ("Oatmeal", {"oats", "milk"},
+     "Cook oats with milk according to the package instructions."),
+]
+
+
+def food_words(name):
+    if pd.isna(name):
+        return set()
+    words = re.findall(r"[a-z]+", str(name).lower())
+    return {FOOD_ALIASES.get(word, word) for word in words}
+
+
+def plan_menu(stock, today):
+    """Return usable rows, skipped rows and ranked recipe matches without saving data."""
+    usable, skipped, available, soon = [], [], set(), set()
+    for _, row in stock.iterrows():
+        name = "" if pd.isna(row.get("food")) else str(row.get("food")).strip()
+        quantity = pd.to_numeric(row.get("quantity"), errors="coerce")
+        expiry = pd.to_datetime(row.get("expiry_date"), errors="coerce")
+        if not name or pd.isna(quantity) or quantity <= 0 or pd.isna(expiry):
+            skipped.append(name or "Unnamed item")
+            continue
+        days = (expiry.date() - today).days
+        if days < 0:
+            skipped.append(name)
+            continue
+        usable.append({"food": name, "quantity": quantity,
+                       "unit": str(row.get("unit", "")),
+                       "category": str(row.get("category", "Other")), "days_left": days})
+        words = food_words(name)
+        available.update(words)
+        if days <= 3:
+            soon.update(words)
+
+    matches = []
+    for name, ingredients, instructions in MENU_RECIPES:
+        found = ingredients & available
+        if found:
+            matches.append({"name": name, "found": found,
+                            "missing": ingredients - available,
+                            "use_soon": found & soon, "instructions": instructions,
+                            "score": len(found) / len(ingredients)})
+    matches.sort(key=lambda m: (not m["missing"], len(m["use_soon"]), m["score"]), reverse=True)
+    return usable, skipped, matches
+
+
 # ------------------------- Sidebar -------------------------
 
 st.sidebar.title("🌱 Smart Food Waste & Menu Tracker")
@@ -197,6 +268,7 @@ page = st.sidebar.radio(
         "Reminders",
         "AI Assistant",
         "Smart Menu Planner",
+        "Project Demo & Tests",
         "Waste Log",
         "About Project"
     ]
@@ -213,6 +285,10 @@ st.sidebar.info(
 
 if page == "Dashboard":
     st.title("🌱 Smart Food Waste & Menu Tracker")
+    st.caption("Project objective: help reduce avoidable food waste through inventory tracking, expiry reminders and meal planning.")
+    with st.expander("How the project works"):
+        st.write("1. Add food to inventory. 2. Review expiry dates. 3. Explore meal suggestions. 4. Log discarded food. 5. Review waste trends.")
+        st.write("Use Project Demo & Tests for a sample walkthrough and repeatable checks.")
     st.write("Monitor food inventory, reduce waste, and make smarter meal plans.")
 
     today = date.today()
@@ -857,164 +933,84 @@ Return ONLY valid JSON in this format:
 
 elif page == "Smart Menu Planner":
     st.title("🍲 Smart Menu Planner")
-    st.write("Automatic meal suggestions from your food inventory.")
-
+    st.write("Objective: help use available food before it is wasted. Suggestions use a built-in recipe list.")
+    usable, skipped, matches = plan_menu(inventory, date.today())
     if inventory.empty:
-        st.info("Add food items in Food Inventory first.")
-
+        st.info("Add food in Food Inventory to see suggestions.")
+    elif not usable:
+        st.warning("No items have a positive quantity and a valid, non-past expiry date.")
     else:
-        today = date.today()
-        usable_foods = []
+        st.subheader("Available ingredients")
+        st.dataframe(pd.DataFrame(usable), hide_index=True)
+        st.subheader("Suggested meals")
+        if not matches:
+            st.info("No built-in recipe matches these items yet. See the ideas below.")
+        for match in matches:
+            with st.expander(match["name"]):
+                st.write("Available: " + ", ".join(sorted(match["found"])))
+                if match["missing"]:
+                    st.warning("Also needed: " + ", ".join(sorted(match["missing"])))
+                else:
+                    st.success("All listed ingredients are available.")
+                if match["use_soon"]:
+                    st.info("Use soon if safe: " + ", ".join(sorted(match["use_soon"])))
+                st.write(match["instructions"])
+        st.subheader("Ideas for each food")
+        ideas = {"Fruits": "Consider a fruit bowl", "Vegetables": "Consider a vegetable side dish",
+                 "Grains": "Consider a grain-based meal", "Dairy": "Consider a suitable breakfast or side dish",
+                 "Protein": "Consider a protein-based dish", "Bakery": "Consider a suitable snack"}
+        for item in usable:
+            idea = ideas.get(item["category"], "Look for a suitable recipe using this food")
+            st.write(f"**{item['food']}** — {idea}.")
+    if skipped:
+        st.caption("Excluded items with missing/invalid details or past expiry dates: " + ", ".join(skipped))
+    st.caption("Check food condition, allergies and quantities. Matching does not verify serving sizes or food safety.")
 
-        for _, row in inventory.iterrows():
-            if pd.isna(row["food"]):
-                continue
 
-            quantity = pd.to_numeric(row["quantity"], errors="coerce")
-            expiry = pd.to_datetime(row["expiry_date"], errors="coerce")
+# ------------------------- Project Demo & Tests -------------------------
 
-            if pd.isna(quantity) or quantity <= 0:
-                continue
+elif page == "Project Demo & Tests":
+    st.title("Project Demo & Tests")
+    st.write("This demonstration uses sample data in memory. Your saved inventory and waste log stay unchanged.")
+    today = date.today()
+    sample = pd.DataFrame([
+        {"food": "Rice", "quantity": 2, "unit": "kg", "category": "Grains", "expiry_date": today + timedelta(days=20)},
+        {"food": "Tomatoes", "quantity": 1, "unit": "kg", "category": "Vegetables", "expiry_date": today + timedelta(days=2)},
+        {"food": "Onions", "quantity": 1, "unit": "kg", "category": "Vegetables", "expiry_date": today + timedelta(days=10)},
+        {"food": "Old milk", "quantity": 1, "unit": "litre", "category": "Dairy", "expiry_date": today - timedelta(days=1)},
+    ])
+    st.subheader("1. Problem and objective")
+    st.write("Food can be forgotten until it expires. EcoPlate records food, highlights approaching dates and suggests meals using available ingredients.")
+    st.subheader("2. Prototype walkthrough")
+    st.write("Sample inventory")
+    st.dataframe(sample, hide_index=True)
+    usable, skipped, matches = plan_menu(sample, today)
+    st.write("Usable items", len(usable))
+    st.write("Excluded items", ", ".join(skipped) or "None")
+    for match in matches:
+        with st.expander(match["name"]):
+            st.write("Available: " + ", ".join(sorted(match["found"])))
+            st.write("Also needed: " + (", ".join(sorted(match["missing"])) or "None"))
+            st.write("Use soon: " + (", ".join(sorted(match["use_soon"])) or "None"))
+            st.write(match["instructions"])
+    st.subheader("3. Automated checks")
+    if st.button("Run sample tests"):
+        empty = sample.iloc[0:0]
+        _, _, empty_matches = plan_menu(empty, today)
+        checks = [
+            ("Empty inventory gives no recipes", not empty_matches),
+            ("Expired food is excluded", "Old milk" in skipped and len(usable) == 3),
+            ("Plural tomatoes matches tomato", "tomato" in food_words("Tomatoes")),
+            ("Soon-expiring tomato is highlighted", any("tomato" in m["use_soon"] for m in matches)),
+            ("Missing ingredients are identified", any("potato" in m["missing"] for m in matches)),
+        ]
+        st.dataframe(pd.DataFrame([{"Test": label, "Result": "PASS" if ok else "FAIL"}
+                                   for label, ok in checks]), hide_index=True)
+    st.subheader("4. Live demonstration")
+    st.write("Open Food Inventory and add an item with a future expiry date. Show it in Expiry Tracker and Smart Menu Planner. Record a waste entry in Waste Log, then return to Dashboard to show the updated statistics.")
+    st.caption("These sample checks cover menu logic. Test saving, reminders and the AI Assistant separately in the running app.")
 
-            if pd.notna(expiry) and expiry.date() < today:
-                continue
 
-            usable_foods.append({
-                "food": str(row["food"]).strip(),
-                "quantity": quantity,
-                "unit": str(row["unit"]),
-                "category": str(row["category"])
-            })
-
-        if not usable_foods:
-            st.warning("No usable inventory items found.")
-
-        else:
-            st.subheader("🧺 Available Ingredients")
-
-            st.dataframe(
-                pd.DataFrame(usable_foods),
-                hide_index=True
-            )
-
-            st.subheader("🍽️ Suggested Meals")
-
-            recipes = [
-                ("Vegetable Rice", {"rice", "carrot", "peas", "onion"},
-                 "Cook the rice and vegetables, then mix together."),
-
-                ("Potato Curry", {"potato", "tomato", "onion"},
-                 "Cook potatoes with tomatoes, onions and seasoning."),
-
-                ("Tomato Pasta", {"pasta", "tomato"},
-                 "Cook pasta and mix with cooked tomato sauce."),
-
-                ("Fruit Salad", {"apple", "banana", "orange"},
-                 "Wash and prepare the available fruits."),
-
-                ("Banana Smoothie", {"banana", "milk"},
-                 "Blend banana and milk until smooth."),
-
-                ("Dal Rice", {"rice", "dal"},
-                 "Cook dal and rice separately, then serve together."),
-
-                ("Sandwich", {"bread", "cheese", "tomato"},
-                 "Prepare the bread with the listed fillings."),
-
-                ("Oatmeal", {"oats", "milk"},
-                 "Cook oats according to the package instructions.")
-            ]
-
-            aliases = {
-                "tomatoes": "tomato",
-                "potatoes": "potato",
-                "carrots": "carrot",
-                "onions": "onion",
-                "bananas": "banana",
-                "apples": "apple",
-                "oranges": "orange",
-                "yoghurt": "yogurt",
-                "lentils": "dal",
-                "daal": "dal"
-            }
-
-            available = set()
-
-            for item in usable_foods:
-                words = re.findall(r"[a-z]+", item["food"].lower())
-                available.update(aliases.get(word, word) for word in words)
-
-            suggestions = []
-
-            for name, ingredients, instructions in recipes:
-                found = ingredients & available
-                missing = ingredients - available
-
-                if found:
-                    suggestions.append(
-                        (name, found, missing, instructions)
-                    )
-
-            suggestions.sort(
-                key=lambda item: len(item[1]) / (len(item[1]) + len(item[2])),
-                reverse=True
-            )
-
-            for name, found, missing, instructions in suggestions:
-                with st.expander("🍲 " + name):
-                    st.write("Available:", ", ".join(sorted(found)))
-
-                    if missing:
-                        st.warning("Also needed: " + ", ".join(sorted(missing)))
-                    else:
-                        st.success("All listed ingredients available.")
-
-                    st.write(instructions)
-
-            # Always show an idea for every inventory item
-            st.subheader("💡 Ideas for Every Food Item")
-
-            for item in usable_foods:
-                food = item["food"]
-                category = item["category"].lower()
-
-                with st.expander(f"🍴 Ideas using {food}"):
-
-                    if category == "fruits":
-                        st.write(f"Consider a fruit bowl featuring {food}.")
-
-                    elif category == "vegetables":
-                        st.write(
-                            f"Consider a vegetable side dish featuring {food}. "
-                            "Prepare it using a cooking method suitable for the vegetable."
-                        )
-
-                    elif category == "grains":
-                        st.write(
-                            f"Consider a meal using {food} as the grain component. "
-                            "Follow its package preparation instructions."
-                        )
-
-                    elif category == "dairy":
-                        st.write(
-                            f"Consider using {food} in a suitable breakfast "
-                            "or side dish."
-                        )
-
-                    else:
-                        st.write(
-                            f"Consider a dish featuring {food}. "
-                            "Choose a recipe and preparation method suitable for this food."
-                        )
-
-                    st.write(
-                        f"Available quantity: {item['quantity']:g} {item['unit']}"
-                    )
-
-            st.caption(
-                "Check food condition, allergies and quantities before cooking."
-            )
-            
 # ------------------------- Waste Log -------------------------
 
 elif page == "Waste Log":
